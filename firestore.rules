@@ -2,6 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Only these two Google accounts can read and change the collection.
+    // Put the real addresses only in the Firebase console (Firestore > Rules), never in this public file.
     function allowed() {
       return request.auth != null
         && request.auth.token.email_verified == true
