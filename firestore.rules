@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only these two Google accounts can read and change the collection.
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['EMAIL_CEDRIC@gmail.com', 'EMAIL_DYLAN@gmail.com'];
+    }
+    match /{coll}/{id} {
+      allow read, write: if allowed() && coll in ['own_a', 'own_b', 'dup_a', 'dup_b', 'config'];
+    }
+  }
+}
