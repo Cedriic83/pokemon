@@ -21,9 +21,10 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 header{background:var(--red);color:#fff;padding:18px 16px 16px}
 .wrap{max-width:1100px;margin:0 auto}
-.top{display:flex;align-items:center;gap:12px}
+.top{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}
+.top .acts{display:flex;gap:8px;margin-left:auto}
 .lens{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#bfe9ff,#2a9df4 55%,#0c5aa6);border:4px solid #fff;flex:none}
-h1{font-size:30px;line-height:1.05;margin:0;font-weight:800;flex:1}
+h1{font-size:30px;line-height:1.05;margin:0;font-weight:800;white-space:nowrap}
 .gear{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:12px;min-height:44px;padding:0 14px;font-weight:500}
 .prog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
 .stat{background:var(--red2);border-radius:14px;padding:10px 12px}
@@ -117,13 +118,24 @@ main{padding:14px 16px 40px}
 .big p{font-size:13px;color:var(--mute)}
 .big a{color:var(--red);font-weight:500}
 .cardsbtn{width:100%;margin-top:14px;min-height:52px;font-size:16px}
+.wbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.wbtns button{min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:15px;padding:0 10px}
+.wbtns button.a[aria-pressed=true]{background:var(--a);border-color:var(--a);color:#fff}
+.wbtns button.b[aria-pressed=true]{background:var(--b);border-color:var(--b);color:#fff}
+.cd{position:relative}
+.wtag{position:absolute;top:10px;left:10px;display:flex;gap:4px}
+.wtag i{font-style:normal;font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:1px 6px}
+.wtag .a{background:var(--a)}.wtag .b{background:var(--b)}
+.wsec h3{font-size:20px;margin:6px auto 10px;max-width:1100px}
+.wsec+.wsec{margin-top:22px}
+.cd .cn{display:block;font-weight:700;font-size:14px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;display:none;max-width:90vw}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-  <div class="top"><span class="lens" aria-hidden="true"></span><h1>Notre Pokédex</h1><button class="gear" id="gear" type="button">Réglages</button></div>
+  <div class="top"><span class="lens" aria-hidden="true"></span><h1>Notre Pokédex</h1><div class="acts"><button class="gear" id="wl" type="button">Recherches</button><button class="gear" id="gear" type="button">Réglages</button></div></div>
   <div class="prog" id="prog">
     <div class="stat"><b id="pa">0</b><span id="la">Cédric</span><div class="bar"><i id="ba"></i></div></div>
     <div class="stat"><b id="pb">0</b><span id="lb">Dylan</span><div class="bar"><i id="bb"></i></div></div>
@@ -169,6 +181,7 @@ const pad=n=>'#'+String(n).padStart(4,'0');
 const IDX=DEX.map(([id,fr,en])=>[norm(fr),norm(en)]);
 const own={a:new Set(),b:new Set()},dup={a:new Set(),b:new Set()};
 const S={own,dup};
+const want={a:new Map(),b:new Map()};let wantOK=true;
 let names={a:'Cédric',b:'Dylan'};
 let filter='all',gen=0,openId=0,db=null,canWrite=true,live={},user=null,fs=null,auth=null;
 const busy=new Set();
@@ -352,18 +365,18 @@ function cardTile(c,i){
   const inf=cv.info[c.id],pr=priceOf(i);
   const img=c.img?`<img loading="lazy" src="${esc(c.img)}/low.webp" alt="${esc(c.name)}">`:'<span class="noimg">Pas d\'image</span>';
   const price=inf?(pr?`<span class="cp">${esc(eur(pr))}</span>`:'<span class="cp none">Pas de cote</span>'):'<span class="cp none">…</span>';
-  return `<button type="button" class="cd" data-i="${i}">${img}<span class="cs">${esc(inf?.set||c.id)}${inf?.num?' · '+esc(inf.num):''}</span>${price}</button>`;
+  return `<button type="button" class="cd" data-i="${i}">${wantTag(c.id)}${img}<span class="cs">${esc(inf?.set||c.id)}${inf?.num?' · '+esc(inf.num):''}</span>${price}</button>`;
 }
 function order(){const ix=cv.list.map((_,i)=>i);if(cv.sort)ix.sort((a,b)=>(priceOf(b)??-1)-(priceOf(a)??-1));return ix}
 function drawCards(){
-  cv.detail=-1;$('csort').style.display='';
+  cv.detail=-1;cv.from='';$('csort').style.display='';
   if(!cv.list.length){$('cbody').innerHTML='<p class="empty">Aucune carte trouvée pour ce Pokémon.</p>';return}
   $('cbody').innerHTML=`<p class="cinfo">Cote Cardmarket indicative (tendance en euros), pour une carte en bon état, hors gradation. Touche une carte pour le détail.</p><div class="cgrid">${order().map(i=>cardTile(cv.list[i],i)).join('')}</div>`;
   cv.obs?.disconnect();
-  cv.obs=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){cv.obs.unobserve(e.target);want(+e.target.dataset.i)}},{root:$('cbody'),rootMargin:'400px'});
+  cv.obs=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){cv.obs.unobserve(e.target);fetchInfo(+e.target.dataset.i)}},{root:$('cbody'),rootMargin:'400px'});
   for(const el of $('cbody').querySelectorAll('.cd'))if(!cv.info[cv.list[+el.dataset.i].id])cv.obs.observe(el);
 }
-function want(i){const c=cv.list[i];if(!c||cv.info[c.id]||cv.queue.includes(i))return;cv.queue.push(i);pump()}
+function fetchInfo(i){const c=cv.list[i];if(!c||cv.info[c.id]||cv.queue.includes(i))return;cv.queue.push(i);pump()}
 function pump(){
   const n=cv.n;
   while(cv.running<4&&cv.queue.length){
@@ -378,7 +391,7 @@ function pump(){
     });
   }
 }
-async function openCards(n){
+async function openCards(n,target){
   cv.obs?.disconnect();cv={n,list:[],info:{},sort:false,queue:[],running:0,obs:null,detail:-1};
   $('csort').textContent='Plus chères';$('cards').classList.add('on');
   $('ctitle').innerHTML=`${esc(DEX[n-1][1])}<small>Recherche des cartes…</small>`;$('cbody').innerHTML='';
@@ -386,26 +399,63 @@ async function openCards(n){
     const list=await listCards(n);if(cv.n!==n)return;
     cv.list=list;for(const c of list){const h=cget('tcg:c:'+c.id,DAY);if(h)cv.info[c.id]=h}
     summary();drawCards();
+    if(target){const i=list.findIndex(c=>c.id===target);if(i>=0){cv.from='w';showCard(i)}}
   }catch(e){if(cv.n===n){$('ctitle').innerHTML=esc(DEX[n-1][1]);$('cbody').innerHTML='<p class="empty">Impossible de joindre la base de cartes. Vérifie ta connexion et réessaie.</p>'}}
 }
 function showCard(i){
   cv.detail=i;const c=cv.list[i],inf=cv.info[c.id],p=inf?.p;$('csort').style.display='none';
-  if(!inf)want(i);
+  if(!inf)fetchInfo(i);
   const box=(v,l,m)=>v?`<div class="${m?'main':''}"><b>${esc(eur(v))}</b><span>${l}</span></div>`:'';
   const up=p?.up?new Date(p.up).toLocaleDateString('fr-FR'):'';
   const prices=!inf?'<p>Chargement de la cote…</p>':p&&(p.trend||p.avg||p.low||p.avg30)?`<div class="prices">${box(p.trend,'Tendance',1)}${box(p.avg,'Prix moyen')}${box(p.low,'Prix le plus bas')}${box(p.avg30,'Moyenne 30 jours')}</div><p>Prix Cardmarket${up?' du '+esc(up):''}, à titre indicatif. L'état de la carte et la gradation peuvent beaucoup changer le prix.</p>`:'<p>Pas de cote disponible pour cette carte.</p>';
   const q=encodeURIComponent(`${c.name} ${inf?.set||''}`.trim());
-  $('cbody').innerHTML=`<div class="big"><button type="button" class="btn ghost" id="cret">‹ Toutes les cartes</button>${c.img?`<img src="${esc(c.img)}/high.webp" alt="${esc(c.name)}" style="margin-top:12px">`:''}<h3>${esc(c.name)}</h3><div class="meta">${esc(inf?.set||'')}${inf?.num?' · n° '+esc(inf.num)+(inf.of?'/'+esc(inf.of):''):''}${inf?.rar?' · '+esc(inf.rar):''}</div>${prices}<p><a href="https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${q}" target="_blank" rel="noopener">Chercher sur Cardmarket</a></p></div>`;
+  $('cbody').innerHTML=`<div class="big"><button type="button" class="btn ghost" id="cret">‹ Toutes les cartes</button>${c.img?`<img src="${esc(c.img)}/high.webp" alt="${esc(c.name)}" style="margin-top:12px">`:''}<h3>${esc(c.name)}</h3><div class="meta">${esc(inf?.set||'')}${inf?.num?' · n° '+esc(inf.num)+(inf.of?'/'+esc(inf.of):''):''}${inf?.rar?' · '+esc(inf.rar):''}</div><div class="wbtns">${['a','b'].map(w=>`<button type="button" class="${w}" data-want="${w}" aria-pressed="${want[w].has(c.id)}">${esc(names[w])} ${want[w].has(c.id)?'la recherche ✓':'la recherche ?'}</button>`).join('')}</div>${prices}<p><a href="https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${q}" target="_blank" rel="noopener">Chercher sur Cardmarket</a></p></div>`;
   $('cbody').scrollTop=0;
 }
 function closeCards(){cv.obs?.disconnect();cv.n=0;$('cards').classList.remove('on')}
-$('cback').addEventListener('click',()=>cv.detail>=0?drawCards():closeCards());
-$('csort').addEventListener('click',()=>{cv.sort=!cv.sort;$('csort').textContent=cv.sort?'Ordre normal':'Plus chères';if(cv.sort)cv.list.forEach((_,i)=>want(i));drawCards()});
+$('cback').addEventListener('click',()=>cv.detail>=0&&cv.from!=='w'?drawCards():closeCards());
+$('csort').addEventListener('click',()=>{cv.sort=!cv.sort;$('csort').textContent=cv.sort?'Ordre normal':'Plus chères';if(cv.sort)cv.list.forEach((_,i)=>fetchInfo(i));drawCards()});
 $('cbody').addEventListener('click',e=>{
-  if(e.target.id==='cret'){drawCards();return}
+  if(e.target.id==='cret'){cv.from==='w'?openWanted():drawCards();return}
+  const wb=e.target.closest('[data-want]');if(wb&&cv.detail>=0){const c=cv.list[cv.detail];toggleWant(wb.dataset.want,c,cv.info[c.id]);return}
+  const wc=e.target.closest('[data-wn]');if(wc){openCards(+wc.dataset.wn,wc.dataset.wid);return}
   const b=e.target.closest('.cd');if(b)showCard(+b.dataset.i);
 });
-addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cards').classList.contains('on')){e.stopImmediatePropagation();cv.detail>=0?drawCards():closeCards()}},true);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cards').classList.contains('on')){e.stopImmediatePropagation();cv.detail>=0&&cv.from!=='w'?drawCards():closeCards()}},true);
+
+// ---- Wanted cards ----
+const wid=id=>id.replace(/[\/]/g,'_');
+function wantTag(id){const w=['a','b'].filter(k=>want[k].has(id));return w.length?`<span class="wtag">${w.map(k=>`<i class="${k}">${esc(names[k])}</i>`).join('')}</span>`:''}
+async function toggleWant(w,c,inf){
+  if(!db){toast('Connecte-toi avec Google pour taguer une carte.');return}
+  if(!wantOK){toast('Les règles Firebase doivent être mises à jour pour les recherches.');return}
+  const key='want'+w+':'+c.id;if(busy.has(key))return;busy.add(key);
+  const had=want[w].get(c.id);
+  const data={id:c.id,n:cv.n||had?.n,name:c.name,img:c.img||'',set:inf?.set||had?.set||'',num:inf?.num||had?.num||'',l:c.l,at:Date.now()};
+  had?want[w].delete(c.id):want[w].set(c.id,data);wantChanged();
+  try{const r=db.doc(`want_${w}/${wid(c.id)}`);if(had)await r.delete();else await r.set(data)}
+  catch(e){had?want[w].set(c.id,had):want[w].delete(c.id);wantChanged();
+    if(e.code==='permission-denied'){wantOK=false;toast('Les règles Firebase doivent être mises à jour pour les recherches.')}else toast('Pas enregistré, réessaie dans un instant.')}
+  finally{busy.delete(key)}
+}
+function wantChanged(){
+  $('wl').textContent=`Recherches (${want.a.size+want.b.size})`;
+  if(!$('cards').classList.contains('on'))return;
+  if(cv.n===-1){drawWanted();return}
+  if(cv.detail>=0)showCard(cv.detail);
+  else for(const el of $('cbody').querySelectorAll('.cd')){const i=+el.dataset.i;el.outerHTML=cardTile(cv.list[i],i)}
+}
+function drawWanted(){
+  cv.detail=-1;$('csort').style.display='none';
+  const n=want.a.size+want.b.size;
+  $('ctitle').innerHTML=`Cartes recherchées<small>${n?n+' carte'+(n>1?'s':''):'Aucune pour l’instant'}</small>`;
+  const sec=w=>{const l=[...want[w].values()].sort((x,y)=>x.n-y.n||x.id.localeCompare(y.id));
+    return `<div class="wsec"><h3>${esc(names[w])} recherche (${l.length})</h3>${l.length?`<div class="cgrid">${l.map(c=>{const inf=cget('tcg:c:'+c.id,7*DAY),pr=inf?.p?first(inf.p.trend,inf.p.avg,inf.p.avg30,inf.p.low):null;
+      return `<button type="button" class="cd" data-wn="${c.n}" data-wid="${esc(c.id)}">${c.img?`<img loading="lazy" src="${esc(c.img)}/low.webp" alt="${esc(c.name)}">`:'<span class="noimg">Pas d\'image</span>'}<span class="cn">${esc(DEX[c.n-1][1])}</span><span class="cs">${esc(c.set||c.id)}${c.num?' · '+esc(c.num):''}</span>${pr?`<span class="cp">${esc(eur(pr))}</span>`:''}</button>`}).join('')}</div>`:'<p class="cinfo">Ouvre une carte d’un Pokémon et touche « la recherche » sous ton prénom pour l’ajouter ici.</p>'}</div>`};
+  $('cbody').innerHTML=sec('a')+sec('b');$('cbody').scrollTop=0;
+}
+function openWanted(){cv.obs?.disconnect();cv={n:-1,list:[],info:{},sort:false,queue:[],running:0,obs:null,detail:-1};$('cards').classList.add('on');drawWanted()}
+$('wl').addEventListener('click',openWanted);
 // Settings
 function exportData(){
   return {exporte_le:new Date().toLocaleString('fr-FR'),total:TOTAL,collectionneurs:{a:names.a,b:names.b},
@@ -502,7 +552,7 @@ else{
   });
   onAuthStateChanged(auth,u=>{
     user=u;unsubs.forEach(f=>f());unsubs=[];live={};
-    if(!u){db=null;for(const k of ['own','dup'])for(const w of ['a','b'])S[k][w]=new Set();stats();render();
+    if(!u){db=null;for(const k of ['own','dup'])for(const w of ['a','b'])S[k][w]=new Set();want.a=new Map();want.b=new Map();stats();render();
       say('<button class="btn" type="button" id="login">Se connecter avec Google</button> pour voir et cocher vos cartes.');return}
     db=shim;canWrite=true;
     say('Connexion à la collection…');
@@ -520,6 +570,12 @@ else{
         if(!s.metadata.fromCache){live[kind+w]=true;done()}
       },fail));
     }
+    for(const w of ['a','b'])unsubs.push(db.collection('want_'+w).onSnapshot(s=>{
+      const m=new Map();
+      for(const d of s.docs){const v=d.data();if(v&&typeof v.id==='string'&&v.n>=1&&v.n<=TOTAL)m.set(v.id,{id:v.id,n:+v.n,name:String(v.name||''),img:okImg(v.img),set:String(v.set||''),num:String(v.num||''),l:v.l==='fr'?'fr':'en',at:+v.at||0})}
+      for(const k of busy)if(k.startsWith('want'+w+':')){const id=k.slice(6);const cur=want[w].get(id);cur?m.set(id,cur):m.delete(id)}
+      want[w]=m;wantOK=true;wantChanged();
+    },()=>{wantOK=false}));
     unsubs.push(db.doc('config/names').onSnapshot(s=>{
       const d=s.exists?s.data():null;
       if(d&&typeof d.a==='string'&&typeof d.b==='string'){names={a:d.a.slice(0,20),b:d.b.slice(0,20)};applyNames();render();if(openId)$('panel').innerHTML=sheetHTML(openId)}

@@ -9,7 +9,7 @@ service cloud.firestore {
         && request.auth.token.email in ['EMAIL_CEDRIC@gmail.com', 'EMAIL_DYLAN@gmail.com'];
     }
     match /{coll}/{id} {
-      allow read, write: if allowed() && coll in ['own_a', 'own_b', 'dup_a', 'dup_b', 'config'];
+      allow read, write: if allowed() && coll in ['own_a', 'own_b', 'dup_a', 'dup_b', 'want_a', 'want_b', 'config'];
     }
   }
 }
